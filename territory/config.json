@@ -8,10 +8,10 @@
   },
   "audio": {
     "speaker_channels": {
-      "FL": 0,
-      "FR": 1,
-      "RL": 2,
-      "RR": 3
+      "FL": 3,
+      "FR": 2,
+      "RL": 1,
+      "RR": 0
     },
     "speaker_positions": {
       "FL": [
@@ -39,10 +39,10 @@
     "master_gain_db": 0.0,
     "scene_fade_s": 3.0,
     "speaker_labels": {
-      "FL": "3 奥左",
-      "FR": "1 手前左",
-      "RL": "4 奥右",
-      "RR": "2 手前右"
+      "FL": "4 右奥(ID21の角)",
+      "FR": "3 左奥(ID1の角)",
+      "RL": "2 右前(ID25の角)",
+      "RR": "1 左前(ID5の角)"
     }
   }
 }

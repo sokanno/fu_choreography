@@ -148,6 +148,14 @@ cameraAngle      = (-math.pi/2 - math.radians(26)) if layout == "iamas" else 0.0
 # 会場の方位 (2026-09-28 実測)。ロボットのコンパスはキャリブレーション済みで、0 を送ると北を向く。
 # シムの yaw は 0=手前(+x)・反時計回り、コンパスは 0=北・時計回りなので、送信時に反転して合わせる
 # (send_robot_data)。会場が変わったらこの1つだけ測り直せばよい。
+# Max へ送る位置の座標変換。Max/SC の音場は「+x=手前(スピーカー1・2側), +y=右(2・4側)」で作ってある (NMW の正面=+x)。
+# IAMAS は正面 (観客側) が +y (ID 5/10/15/20/25 の列) なので、(x, y) → (y, -x) に回して送る。
+# 会場スピーカー 1左前(ID5の角) 2右前(ID25) 3左奥(ID1) 4右奥(ID21) (2026-11-13 会場で確認)
+def audio_xy(x, y):
+    if layout == "iamas":
+        return y, -x
+    return x, y
+
 venue_back_bearing_deg = 170.0   # 観客から見て「奥」の方位 [度]。NMW: 170 = 南
 radius           = 7.0 if layout == "iamas" else 5.5   # 3Dカメラの作品中心からの距離 [m]。iamas: 少し引いた画角 (2026-10-22)
 cameraHeight     = 2.45       # = press_crush_z (潰れる高さと同じ目線。元: 1.0)
@@ -2001,8 +2009,9 @@ def send_group_stats(agents, minZ, maxZ):
     if groupA:
         avg_x_A = sum(ag.x for ag in groupA) / len(groupA)
         avg_y_A = sum(ag.y for ag in groupA) / len(groupA)
-        osc_client_max.send_message('/groupA_x', avg_x_A)
-        osc_client_max.send_message('/groupA_y', avg_y_A)
+        _ax, _ay = audio_xy(avg_x_A, avg_y_A)
+        osc_client_max.send_message('/groupA_x', _ax)
+        osc_client_max.send_message('/groupA_y', _ay)
 
 
 def process_manual_commands():
@@ -5255,7 +5264,7 @@ while True:
                         # ★ OSC送信を遅延キューに積む（光より200ms遅れて音）
                         _firefly_sound_queue.append((
                             sim_time + firefly_sound_delay,
-                            [int(ag.node_id), float(ag.x), float(ag.y),
+                            [int(ag.node_id), *map(float, audio_xy(ag.x, ag.y)),
                              float(ag.z), float(ag.firefly_isolation)]
                         ))
                                      
@@ -5739,7 +5748,7 @@ while True:
         # ========================================================
         # OSC送信
         # ========================================================
-        osc_client_max.send_message('/butterfly_pos', [bx, by, bz])
+        osc_client_max.send_message('/butterfly_pos', [*audio_xy(bx, by), bz])
         osc_client_max.send_message('/butterfly_state',
             0 if butterfly_state == "flying" else
             1 if butterfly_state == "landing" else
