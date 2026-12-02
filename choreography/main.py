@@ -298,7 +298,7 @@ detect_radius_butterfly = 0.0
 # ========================================================
 twofus_descend_speed    = 0.8    # 降下速度 [m/s]
 twofus_target_z         = 2.0    # アクティブ筒の目標高さ [m]
-twofus_bob_min          = 1.8    # 上下動の下限 [m]
+twofus_bob_min          = 1.9    # 上下動の下限 [m] (2026-12-02 1.8→1.9、実際の最下点は -0.1 で 1.8)
 twofus_bob_max          = 2.2    # 上下動の上限 [m]
 twofus_mob_z            = maxZ   # モブの高さ（天井）
 twofus_interaction_dur_min = 4.0   # 交信の最短時間 [s]
