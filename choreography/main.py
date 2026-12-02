@@ -1394,7 +1394,7 @@ class Audience:
 # Agent 作成＋隣接設定
 # ========================================================
 agents = []
-with open("node20.csv", newline="") as f:  # 2026-12-02 選別後の生存20台 = 位置6〜25 (29台に戻すなら node.csv)
+with open("node19.csv", newline="") as f:  # 2026-12-02 AO不調で19台: 位置6〜25から21を抜く (BCは21→20へ移設。29台に戻すなら node.csv)
     for k, row in enumerate(csv.DictReader(f)):
         i, j = divmod(k, COLS)
         z = random.uniform(minZ + agent_length/2, maxZ - agent_length/2)
