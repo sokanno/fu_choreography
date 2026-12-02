@@ -5,9 +5,10 @@
     python3 tools/activity_report.py                 # 今日、開館 10:00〜閉館 18:00
     python3 tools/activity_report.py 2026-12-02 --open 9 --close 17
 
-ログは10秒に1行「時刻,モード,presence,実検出」。
+ログは10秒に1行「時刻,モード,presence,人検出,生検出」(生検出は 2026-12-02 夜から)。
 - 動作 = 待機モード以外（シーン再生中・切り替え中）
-- 人検出 = GridEye が人を見ていた時間（観客検出トグルとは無関係の実検出）
+- 人検出 = GridEye が動いている人を見ていた時間（5分以上同じ場所の検出=静止物は除く。観客検出トグルとは無関係）
+- 静止物 = 静止物だけが検出されていた時間（固定の熱源などの誤検出の目安）
 - 記録なし = main.py が止まっていた等で行が無い時間
 """
 import argparse, collections, datetime as dt, os, sys
@@ -26,6 +27,7 @@ if not os.path.exists(path):
     sys.exit(f"ログがありません: {path}")
 
 run = collections.Counter(); seen = collections.Counter(); rows = collections.Counter()
+still = collections.Counter()
 scene = collections.Counter()
 for line in open(path, encoding="utf-8"):
     p = line.rstrip("\n").split(",")
@@ -40,16 +42,18 @@ for line in open(path, encoding="utf-8"):
         scene[p[1]] += 1
     if p[3] == "1":
         seen[h] += 1
+    elif len(p) >= 5 and p[4] == "1":
+        still[h] += 1
 
 m = lambda n: n * STEP / 60
 hours = a.close - a.open
 print(f"FU ComoNe 稼働日報 {a.date}  開館 {a.open}:00〜閉館 {a.close}:00")
-print(f"{'時間帯':<13}{'動作':>8}{'人検出':>9}{'記録なし':>9}")
+print(f"{'時間帯':<13}{'動作':>8}{'人検出':>9}{'静止物':>9}{'記録なし':>9}")
 for h in range(a.open, a.close):
     nolog = max(0.0, 60 - m(rows[h]))
     bar = "█" * round(m(run[h]) / 5)
-    print(f"{h:02d}:00-{h+1:02d}:00  {m(run[h]):5.0f}/60 {m(seen[h]):6.0f}分 {nolog:7.0f}分  {bar}")
+    print(f"{h:02d}:00-{h+1:02d}:00  {m(run[h]):5.0f}/60 {m(seen[h]):6.0f}分 {m(still[h]):6.0f}分 {nolog:7.0f}分  {bar}")
 tr, ts, tl = m(sum(run.values())), m(sum(seen.values())), m(sum(rows.values()))
-print(f"{'合計':<11}{tr:6.0f}/{hours*60}分 ({tr/(hours*60)*100:.0f}%)  人検出 {ts:.0f}分  記録なし {hours*60-tl:.0f}分")
+print(f"{'合計':<11}{tr:6.0f}/{hours*60}分 ({tr/(hours*60)*100:.0f}%)  人検出 {ts:.0f}分  静止物 {m(sum(still.values())):.0f}分  記録なし {hours*60-tl:.0f}分")
 if scene:
     print("シーン別: " + "  ".join(f"{k} {m(v):.0f}分" for k, v in scene.most_common()))

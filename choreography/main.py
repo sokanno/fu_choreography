@@ -2025,6 +2025,11 @@ sim_time = noise_time = angle = 0.0
 presence_last_seen = -1e9
 presence_state = False
 presence_last_sent = -1e9
+from static_filter import StaticFilter
+presence_static_s = 300.0  # 同じ場所(半径0.4m)にこれ以上居続ける検出は静止物として presence に数えない [s]
+presence_static_filter = StaticFilter(radius=0.4, still_s=presence_static_s, forget_s=30.0)
+presence_raw_last_seen = -1e9     # 静止物も含めた生の検出時刻 (稼働ログ用)
+presence_static_reported = False
 activity_log_last = 0.0   # 稼働ログ (~/fu_logs/activity_YYYY-MM-DD.csv) の最終書き込み時刻 [epoch]
 dt = 1/20
 # 生存ノードから初期Group Aを選択（起動直後はheartbeat未着のためfallback）
@@ -2126,8 +2131,15 @@ while True:
     for msg in fetch_messages():
         if msg["topic"] == "ca":
             handle_audience(msg["coords"])
+            # 静止した検出 (固定の熱源など) は presence に数えない (static_filter.py)
+            _mv, _st = presence_static_filter.update(msg["coords"], time.time())
             if msg["coords"]:
-                presence_last_seen = sim_time   # 人を検出 → 待機解除のトリガー
+                presence_raw_last_seen = sim_time
+            if _mv > 0:
+                presence_last_seen = sim_time   # 動いている人を検出 → 待機解除のトリガー
+            if _st and not presence_static_reported:
+                print(f"[presence] 静止物として無視: {presence_static_filter.static_points(time.time())}")
+            presence_static_reported = bool(_st)
         elif msg["topic"] == "ss":
             # ← ここでグローバルに記録
             last_sound_coords = msg["coords"]
@@ -5976,7 +5988,7 @@ while True:
         presence_last_sent = sim_time
         osc_client_max.send_message('/presence', 1 if _pnow else 0)
 
-    # 稼働ログ (2026-12-02): 10秒ごとに「時刻,モード,presence(待機判定に使う値),実検出」を1行追記
+    # 稼働ログ (2026-12-02): 10秒ごとに「時刻,モード,presence(待機判定に使う値),人検出(静止物を除く),生検出(静止物込み)」を1行追記
     # → ~/fu_logs/activity_YYYY-MM-DD.csv。日報は tools/activity_report.py で集計
     if time.time() - activity_log_last >= 10.0:
         activity_log_last = time.time()
@@ -5987,7 +5999,8 @@ while True:
             _os.makedirs(_os.path.dirname(_lp), exist_ok=True)
             _seen = 1 if (sim_time - presence_last_seen) < presence_hold_s else 0
             with open(_lp, "a") as _lf:
-                _lf.write(f"{_now:%H:%M:%S},{mode_menu.selected},{1 if presence_state else 0},{_seen}\n")
+                _raw = 1 if (sim_time - presence_raw_last_seen) < presence_hold_s else 0
+                _lf.write(f"{_now:%H:%M:%S},{mode_menu.selected},{1 if presence_state else 0},{_seen},{_raw}\n")
         except Exception as _e:
             print(f"[activity log] 書き込み失敗: {_e}")
 
