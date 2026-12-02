@@ -74,7 +74,7 @@ press_bri_release_s = 0.6   # 下がるときの追従時間 [s]
 
 #=========================================================
 # ここはどこか
-place = "home"  # "venue" or else  ※会場では "venue" に戻す (2026-08-18 自宅テストのためlocalhostへ)
+place = "venue"  # "venue" or else  ※会場では "venue" に戻す (2026-08-18 自宅テストのためlocalhostへ)
 
 # ロボット配置: "nmw" = New Media Week (25台, 1mライン5本, node_nmw.csv)
 #              "fu"  = 従来の29台配置 (node.csv)

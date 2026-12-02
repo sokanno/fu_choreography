@@ -531,7 +531,8 @@ s.waitForBoot {
 		~cBus.set(msg[2].asFloat.clip(0, 1));
 		// msg[3] = camps (unused by the engine, logged by the sender)
 		~meanOpBus.set(msg[4].asFloat);
-		~gainBus.set(msg[5].asFloat);
+		// main.py は 0dB を送り続けるので、config.json の master_gain_db を足して効かせる (2026-11-14)
+		~gainBus.set(masterDb + msg[5].asFloat);
 	}, '/terr/global');
 
 	OSCdef(\terrTick, { |msg|
