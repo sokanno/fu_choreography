@@ -2854,8 +2854,8 @@ while True:
         # ─────────────────────────────────────────────
         # max_height = 2.2  # 物理的制約により固定
         # min_height = 1.0  # 人がいない場合の最低高さ
-        max_height = 2.75  # 物理的制約により固定
-        min_height = 1.85  # 人がいない場合の最低高さ
+        max_height = 2.8  # 物理的制約により固定 (2026-12-02 2.75→2.8)
+        min_height = 1.95  # 人がいない場合の最低高さ (2026-12-02 1.85→1.95)
         center_z = (max_height + min_height) / 2  # 中間点を動的に計算
         # 人がいるかどうかを確認
         people_detected = len(audiences) > 0
