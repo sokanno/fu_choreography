@@ -298,7 +298,7 @@ detect_radius_butterfly = 0.0
 # ========================================================
 twofus_descend_speed    = 0.8    # 降下速度 [m/s]
 twofus_target_z         = 2.0    # アクティブ筒の目標高さ [m]
-twofus_bob_min          = 1.9    # 上下動の下限 [m] (2026-12-02 1.8→1.9、実際の最下点は -0.1 で 1.8)
+twofus_bob_min          = 2.0    # 上下動の下限 [m] (2026-12-02 1.8→1.9→2.0、実際の最下点は -0.1 で 1.9)
 twofus_bob_max          = 2.2    # 上下動の上限 [m]
 twofus_mob_z            = maxZ   # モブの高さ（天井）
 twofus_interaction_dur_min = 4.0   # 交信の最短時間 [s]
@@ -2025,6 +2025,7 @@ sim_time = noise_time = angle = 0.0
 presence_last_seen = -1e9
 presence_state = False
 presence_last_sent = -1e9
+activity_log_last = 0.0   # 稼働ログ (~/fu_logs/activity_YYYY-MM-DD.csv) の最終書き込み時刻 [epoch]
 dt = 1/20
 # 生存ノードから初期Group Aを選択（起動直後はheartbeat未着のためfallback）
 _alive_init = [i for i, ag in enumerate(agents) if is_node_alive(ag.node_id)]
@@ -5974,6 +5975,21 @@ while True:
         presence_state = _pnow
         presence_last_sent = sim_time
         osc_client_max.send_message('/presence', 1 if _pnow else 0)
+
+    # 稼働ログ (2026-12-02): 10秒ごとに「時刻,モード,presence(待機判定に使う値),実検出」を1行追記
+    # → ~/fu_logs/activity_YYYY-MM-DD.csv。日報は tools/activity_report.py で集計
+    if time.time() - activity_log_last >= 10.0:
+        activity_log_last = time.time()
+        try:
+            import os as _os, datetime as _dt
+            _now = _dt.datetime.now()
+            _lp = _os.path.expanduser(f"~/fu_logs/activity_{_now:%Y-%m-%d}.csv")
+            _os.makedirs(_os.path.dirname(_lp), exist_ok=True)
+            _seen = 1 if (sim_time - presence_last_seen) < presence_hold_s else 0
+            with open(_lp, "a") as _lf:
+                _lf.write(f"{_now:%H:%M:%S},{mode_menu.selected},{1 if presence_state else 0},{_seen}\n")
+        except Exception as _e:
+            print(f"[activity log] 書き込み失敗: {_e}")
 
     # 3Dカメラ軌道更新
     camX = centerX + radius * math.cos(angle)

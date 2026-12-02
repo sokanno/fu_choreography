@@ -940,7 +940,7 @@
 					"numoutlets" : 1,
 					"outlettype" : [ "" ],
 					"patching_rect" : [ 358.5, 483.0, 80.0, 21.0 ],
-					"text" : "loadmess 0.015"
+					"text" : "loadmess 0.1"
 				}
 
 			}
@@ -1016,7 +1016,7 @@
 					"numoutlets" : 1,
 					"outlettype" : [ "" ],
 					"patching_rect" : [ 360.0, 461.0, 80.0, 21.0 ],
-					"text" : "loadmess 0.066"
+					"text" : "loadmess 0.1"
 				}
 
 			}
