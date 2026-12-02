@@ -1321,7 +1321,7 @@
 					"numoutlets" : 1,
 					"outlettype" : [ "" ],
 					"patching_rect" : [ 358.5, 373.0, 74.0, 21.0 ],
-					"text" : "loadmess 1.5"
+					"text" : "loadmess 2.8"
 				}
 
 			}
