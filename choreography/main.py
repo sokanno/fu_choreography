@@ -3348,7 +3348,7 @@ while True:
                     # 目標値を設定
                     # ag.fish_target_z = 2.7  # 基準高さ
                     # ag.fish_target_z = 1.0  # 基準高さ
-                    ag.fish_target_z = 2.0  # 基準高さ
+                    ag.fish_target_z = 2.3  # 基準高さ (2026-12-02 2.0→2.3)
 
                     ag.fish_target_pitch = 0.0  # 水平
                     ag.fish_target_color = vector(0.0, 0.7, 0.8)  # 青緑系の初期色
@@ -3484,8 +3484,8 @@ while True:
 
 
                 # base_height_with_person = 1.0
-                base_height_with_person = 2.5
-                base_height_without_person = 2.0
+                base_height_with_person = 2.7  # 2026-12-02 2.5→2.7
+                base_height_without_person = 2.3  # 2026-12-02 2.0→2.3
 
                 # 各観客からの影響を計算
                 amplitude_factor = 1.0

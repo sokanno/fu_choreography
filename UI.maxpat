@@ -287,7 +287,7 @@
 					"numoutlets" : 1,
 					"outlettype" : [ "" ],
 					"patching_rect" : [ 445.600006639957428, 148.000002205371857, 74.0, 21.0 ],
-					"text" : "loadmess 2.4"
+					"text" : "loadmess 2.55"
 				}
 
 			}
