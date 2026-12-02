@@ -8,7 +8,7 @@ scene.visible = False
 scene.width = scene.height = 0
 
 import math, random, struct, csv, time, json
-from noise import pnoise2, pnoise1
+from noise import pnoise2, pnoise1, pnoise3
 import paho.mqtt.client as mqtt
 
 import colorsys
@@ -44,6 +44,18 @@ transition_duration = 2.0   # 切り替えを何秒かけるか
 # グローバルパラメータ（初期値）
 # ========================================================
 paused = False          # 一時停止フラグ
+
+# ─── 鑑賞者トリガー (IAMAS版から移植 2026-12-02) ─────────────
+# 人がいない間は Max autoplay が「待機モード」(/menu 10) に落とし、
+# 人を検出したら次のシーンから再開する。main.py は "ca" から presence を作って /presence 1|0 を Max へ送る
+idle_cloud_min  = 0.05  # 待機モード: 雲の明るさ下限 (0%付近はLEDの段差が目立つので底上げ)
+idle_cloud_max  = 0.20  # 待機モード: 雲の明るさ上限 (純白で5〜20%)
+idle_cloud_scale = 0.08  # 待機モード: 雲の細かさ [1/m] (0.08 ≒ 差し渡し9〜12mの雲)
+idle_cloud_speed = 0.45  # 待機モード: 雲が流れる速さ [m/s]
+idle_cloud_dir_deg = 35.0  # 待機モード: 雲が流れる向き [deg] (+x から反時計回り)
+idle_dither     = True  # 待機モード: LED 8bit の段差を時間ディザでならす
+idle_return_speed = 0.2  # 待機モード: 天井へ戻る速さ [m/s] (ウィンチ上限 200 mm/s)
+presence_hold_s = 5.0   # 最後に人を見てからこれだけの間は「いる」扱い (フリッカ防止)
 
 
 # ========================================================
@@ -506,7 +518,10 @@ modes = ["マニュアルモード",
          "向き合うモード",
          "ホタルモード",
          "The two of us",
-         "見えない蝶々モード"]
+         "見えない蝶々モード",
+         "(欠番8)",    # IAMAS版の陣取りモード。番号をIAMASとそろえるための空き (選ばない)
+         "(欠番9)",    # IAMAS版の縮む部屋
+         "待機モード"]   # 鑑賞者不在のアイドル (/menu 10)。Max autoplay が人感で出し入れする
         #  "舞台挨拶モード"]
 mode_menu = menu(
     choices=modes,
@@ -1669,9 +1684,17 @@ def send_robot_data(agent):
     mqtt_client.publish(f"ps/{agent.node_id}", payload_pos)
 
     # 色は従来どおり
-    r = int(agent.current_color.x * 255)
-    g = int(agent.current_color.y * 255)
-    b = int(agent.current_color.z * 255)
+    if idle_dither and mode_menu.selected == "待機モード":
+        # 時間ディザ: 毎フレーム端数を確率で切り上げ、平均で 256段より細かい明るさを出す
+        # RGB に同じ乱数を使う (別々だと一瞬だけ色味がずれてチラつく)
+        _d = random.random()
+        r = min(255, int(agent.current_color.x * 255 + _d))
+        g = min(255, int(agent.current_color.y * 255 + _d))
+        b = min(255, int(agent.current_color.z * 255 + _d))
+    else:
+        r = int(agent.current_color.x * 255)
+        g = int(agent.current_color.y * 255)
+        b = int(agent.current_color.z * 255)
     mqtt_client.publish(f"cl/{agent.node_id}", bytes([r, g, b]))
 
     # ダウンライト
@@ -1998,6 +2021,10 @@ else:
 
 
 sim_time = noise_time = angle = 0.0
+# 鑑賞者presence: "ca"(観客座標)に人がいれば更新
+presence_last_seen = -1e9
+presence_state = False
+presence_last_sent = -1e9
 dt = 1/20
 # 生存ノードから初期Group Aを選択（起動直後はheartbeat未着のためfallback）
 _alive_init = [i for i, ag in enumerate(agents) if is_node_alive(ag.node_id)]
@@ -2076,15 +2103,30 @@ while True:
         menu_index = 0
 
     # OSC から受け取った menu インデックスを反映
+    # 待機モード中に来た menu 0 は4秒保留し、続く本命シーンへ直接切り替える
+    # (autoplay は切替時に /menu 0 を挟むが、待機→シーンは天井からそのまま始めたい)
     if menu_index != mode_menu.index:
-        mode_menu.index = menu_index      # ドロップダウンの選択を切り替え
-        on_mode_select(mode_menu)         # 必要なら切り替え処理を手動呼び出し
+        if menu_index == 0 and mode_menu.selected == "待機モード":
+            if not hasattr(mode_menu, 'menu0_hold_until'):
+                mode_menu.menu0_hold_until = sim_time + 4.0
+            if sim_time >= mode_menu.menu0_hold_until:
+                del mode_menu.menu0_hold_until   # 本当にマニュアルへ行きたいらしい
+                mode_menu.index = 0
+                on_mode_select(mode_menu)
+        else:
+            if hasattr(mode_menu, 'menu0_hold_until'):
+                del mode_menu.menu0_hold_until
+                print(f"[menu] マニュアルを挟まず直接切替 → index {menu_index}")
+            mode_menu.index = menu_index      # ドロップダウンの選択を切り替え
+            on_mode_select(mode_menu)         # 必要なら切り替え処理を手動呼び出し
 
 
     # ★★★ MQTT 受信処理を追加 ★★★
     for msg in fetch_messages():
         if msg["topic"] == "ca":
             handle_audience(msg["coords"])
+            if msg["coords"]:
+                presence_last_seen = sim_time   # 人を検出 → 待機解除のトリガー
         elif msg["topic"] == "ss":
             # ← ここでグローバルに記録
             last_sound_coords = msg["coords"]
@@ -5879,6 +5921,33 @@ while True:
             ag.display()
             send_queue.put(ag)
 
+    elif mode_menu.selected == "待機モード":
+        # 鑑賞者がいない間の待機: 定位置(天井)へゆっくり戻って静止し、
+        # 大きな雲が一方向へ流れ過ぎる (近くの筒はブロック状にそろって明滅する)
+        _sa = math.radians(idle_cloud_dir_deg)
+        for ag in agents:
+            ag.autonomous_mode = False
+            _dz = maxZ - ag.z
+            _v = idle_return_speed * dt
+            ag.z += max(-_v, min(_v, _dz))
+            ag.pitch += (0.0 - ag.pitch) * min(1.0, dt / 2.0)
+            _n = pnoise3((ag.x - idle_cloud_speed * math.cos(_sa) * sim_time) * idle_cloud_scale,
+                         (ag.y - idle_cloud_speed * math.sin(_sa) * sim_time) * idle_cloud_scale,
+                         sim_time * 0.03)
+            # 低周波のノイズは振れ幅が小さいので強めに広げ、smoothstep で山と谷をなだらかに
+            _t = max(0.0, min(1.0, _n * 1.3 + 0.5))
+            _b = idle_cloud_min + (idle_cloud_max - idle_cloud_min) * _t * _t * (3.0 - 2.0 * _t)
+            _c = vector(_b, _b, _b)   # 純白 (RGBがずれると色がチラつくので揃える)
+            ag.current_color = _c
+            ag.body.color = _c
+            for _ld3, _ld2, _ in ag.leds:
+                _ld3.color = _ld2.color = _c
+            ag.target_downlight = 0.0
+            update_geometry(ag)
+            ag.display()
+            update_downlight_display(ag)
+            send_queue.put(ag)
+
     # メインループの既存のelif文の後に追加：
     elif mode_menu.selected == "マニュアルモード":
         # マニュアルモードの処理
@@ -5895,6 +5964,16 @@ while True:
 
     # 音に対するインタラクティブモード
     apply_sound_reaction()     # ★追加★
+
+    # 鑑賞者presence → Max autoplay へ (/presence 1/0。変化時+5秒ごとのキープアライブ)
+    # UI.maxpat の「観客検出」トグルが OFF なら常に「いる」扱い (作業中に待機へ落ちないように)
+    _pnow = (sim_time - presence_last_seen) < presence_hold_s or params["presence_enable"] < 0.5
+    if _pnow != presence_state or (sim_time - presence_last_sent) > 5.0:
+        if _pnow != presence_state:
+            print(f"[presence] {'検出' if _pnow else '不在'} → Max")
+        presence_state = _pnow
+        presence_last_sent = sim_time
+        osc_client_max.send_message('/presence', 1 if _pnow else 0)
 
     # 3Dカメラ軌道更新
     camX = centerX + radius * math.cos(angle)
